@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#060610">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PushUp AI">
+<title>PushUp AI — Real-time Counter</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+
+:root{
+  --bg:#060610;--surface:#0e0e1e;--surface2:#161628;--border:#252540;
+  --accent:#00f5a0;--accent2:#7b5ea7;--warn:#ff5f40;--info:#4fc3f7;
+  --text:#eeeeff;--muted:#7070a0;
+}
+
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;}
+
+/* ── SCREENS ── */
+#splash,#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+#app{display:none;}
+
+/* ── SPLASH ── */
+#splash{background:var(--bg);gap:24px;padding:32px;}
+.splash-logo{font-family:'Bebas Neue',sans-serif;font-size:64px;letter-spacing:4px;color:var(--text);line-height:1;}
+.splash-logo span{color:var(--accent);}
+.splash-sub{font-size:14px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;}
+.splash-features{display:flex;flex-direction:column;gap:10px;margin:8px 0;width:100%;max-width:320px;}
+.feat{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;font-size:13px;color:var(--muted);}
+.feat-icon{font-size:20px;flex-shrink:0;}
+.feat strong{color:var(--text);display:block;font-size:14px;margin-bottom:2px;}
+.btn-launch{width:100%;max-width:320px;padding:18px;border-radius:16px;border:none;background:var(--accent);color:#060610;font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;cursor:pointer;transition:transform .15s,opacity .15s;}
+.btn-launch:active{transform:scale(.97);}
+.camera-note{font-size:11px;color:var(--muted);text-align:center;max-width:280px;line-height:1.5;}
+
+/* ── APP LAYOUT ── */
+#app{flex-direction:column;padding:0;}
+
+/* Video + Canvas */
+.video-wrap{position:relative;flex:1;width:100%;overflow:hidden;background:#000;}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+canvas#overlay{position:absolute;inset:0;width:100%;height:100%;}
+
+/* Loading overlay */
+#loading{position:absolute;inset:0;background:rgba(6,6,16,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:20;}
+.spinner{width:48px;height:48px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+#load-text{font-size:13px;color:var(--muted);letter-spacing:1px;}
+
+/* HUD overlays on video */
+#hud-top{position:absolute;top:0;left:0;right:0;padding:16px 16px 0;display:flex;justify-content:space-between;align-items:flex-start;z-index:10;pointer-events:none;}
+#hud-bottom{position:absolute;bottom:0;left:0;right:0;padding:0 16px 12px;z-index:10;pointer-events:none;}
+
+/* Counter pill */
+.counter-pill{background:rgba(6,6,16,.75);border:1px solid var(--border);border-radius:20px;padding:10px 20px;backdrop-filter:blur(10px);}
+.counter-num{font-family:'Bebas Neue',sans-serif;font-size:72px;color:var(--text);line-height:1;transition:color .15s;}
+.counter-num.flash{color:var(--accent);}
+.counter-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-top:2px;}
+
+/* State badge */
+.state-badge{padding:6px 18px;border-radius:20px;font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;transition:background .2s,color .2s;}
+.state-badge.up{background:rgba(0,245,160,.15);color:var(--accent);border:1px solid rgba(0,245,160,.3);}
+.state-badge.down{background:rgba(255,95,64,.15);color:var(--warn);border:1px solid rgba(255,95,64,.3);}
+.state-badge.waiting{background:rgba(112,112,160,.1);color:var(--muted);border:1px solid var(--border);}
+
+/* Angle bar (right edge) */
+#angle-bar-wrap{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:10;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.angle-bar-bg{width:12px;height:160px;background:rgba(14,14,30,.7);border:1px solid var(--border);border-radius:6px;overflow:hidden;position:relative;}
+#angle-fill{position:absolute;bottom:0;left:0;right:0;background:var(--accent);border-radius:4px;transition:height .08s linear;}
+.bar-tick{position:absolute;right:14px;width:8px;height:1px;background:rgba(255,255,255,.3);}
+.bar-tick-label{position:absolute;right:26px;font-size:9px;color:rgba(255,255,255,.4);}
+.angle-val{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--info);background:rgba(6,6,16,.7);padding:4px 6px;border-radius:8px;border:1px solid var(--border);}
+.bar-title{font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
+
+/* Feedback text */
+.feedback-text{text-align:center;font-size:16px;font-weight:500;color:var(--text);text-shadow:0 0 20px rgba(0,0,0,.9),0 2px 8px rgba(0,0,0,1);letter-spacing:.3px;min-height:22px;}
+
+/* Bottom controls */
+.controls-row{display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:all;}
+.ctrl-btn{padding:10px 20px;border-radius:12px;border:1px solid var(--border);background:rgba(14,14,30,.8);color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;backdrop-filter:blur(8px);transition:all .15s;-webkit-tap-highlight-color:transparent;}
+.ctrl-btn:active{transform:scale(.95);}
+.ctrl-btn.danger{border-color:rgba(255,95,64,.4);color:var(--warn);}
+.ctrl-btn.voice-on{border-color:rgba(0,245,160,.4);color:var(--accent);}
+
+/* Stats bar */
+.stats-row{display:flex;gap:8px;margin-bottom:10px;pointer-events:none;}
+.stat{flex:1;background:rgba(6,6,16,.75);border:1px solid var(--border);border-radius:12px;padding:8px 10px;text-align:center;backdrop-filter:blur(8px);}
+.stat-val{font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--text);}
+.stat-key{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
+
+/* Toast */
+#toast{position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:var(--accent);color:#060610;padding:10px 24px;border-radius:20px;font-size:13px;font-weight:600;opacity:0;transition:opacity .3s;z-index:100;pointer-events:none;white-space:nowrap;}
+#toast.show{opacity:1;}
+
+/* Posture warning */
+#posture-warn{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(255,95,64,.18);border:1px solid rgba(255,95,64,.4);border-radius:14px;padding:10px 18px;font-size:13px;color:var(--warn);text-align:center;z-index:15;pointer-events:none;opacity:0;transition:opacity .3s;}
+#posture-warn.show{opacity:1;}
+
+/* Session history */
+#history-modal{position:fixed;inset:0;background:rgba(6,6,16,.95);z-index:50;display:none;flex-direction:column;padding:24px 20px;overflow-y:auto;}
+#history-modal.open{display:flex;}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;margin-bottom:16px;color:var(--text);}
+.hist-item{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:10px;}
+.hist-main{display:flex;justify-content:space-between;align-items:center;}
+.hist-reps{font-family:'Bebas Neue',sans-serif;font-size:36px;color:var(--accent);}
+.hist-meta{font-size:11px;color:var(--muted);margin-top:4px;}
+.no-hist{color:var(--muted);font-size:14px;text-align:center;margin-top:32px;}
+.close-btn{margin-top:20px;padding:14px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:15px;font-weight:500;cursor:pointer;text-align:center;}
+</style>
+</head>
+<body>
+
+<!-- ═══════ SPLASH ═══════ -->
+<div id="splash">
+  <div class="splash-logo">Push<span>Up</span><br>AI</div>
+  <div class="splash-sub">Real-time AI Rep Counter</div>
+
+  <div class="splash-features">
+    <div class="feat">
+      <span class="feat-icon">🤖</span>
+      <div><strong>MediaPipe AI Pose</strong>Full body skeleton tracking</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">📐</span>
+      <div><strong>Elbow Angle Detection</strong>Down &lt;90° · Up &gt;160°</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🎙️</span>
+      <div><strong>Voice Feedback</strong>Counts each rep aloud</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">💾</span>
+      <div><strong>Session History</strong>Saved locally on device</div>
+    </div>
+  </div>
+
+  <button class="btn-launch" id="launchBtn">LAUNCH CAMERA</button>
+  <p class="camera-note">Camera access required for AI pose detection. No data leaves your device.</p>
+</div>
+
+<!-- ═══════ APP ═══════ -->
+<div id="app">
+  <div class="video-wrap">
+    <video id="vid" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+
+    <!-- Loading overlay -->
+    <div id="loading">
+      <div class="spinner"></div>
+      <div id="load-text">Loading AI model…</div>
+    </div>
+
+    <!-- Posture warning -->
+    <div id="posture-warn">⚠ Keep body horizontal</div>
+
+    <!-- HUD Top -->
+    <div id="hud-top">
+      <div class="counter-pill">
+        <div class="counter-num" id="repNum">0</div>
+        <div class="counter-label">Push-ups</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+        <div class="state-badge waiting" id="stateBadge">WAITING</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--muted);background:rgba(6,6,16,.6);padding:4px 10px;border-radius:10px;" id="timerEl">00:00</div>
+      </div>
+    </div>
+
+    <!-- Angle bar -->
+    <div id="angle-bar-wrap">
+      <div class="bar-title">FLEX</div>
+      <div class="angle-bar-bg" id="angleBarBg">
+        <div id="angle-fill" style="height:50%;"></div>
+      </div>
+      <div class="angle-val" id="angleVal">---</div>
+    </div>
+
+    <!-- HUD Bottom -->
+    <div id="hud-bottom">
+      <div class="stats-row">
+        <div class="stat"><div class="stat-val" id="setCount">0</div><div class="stat-key">Sets</div></div>
+        <div class="stat"><div class="stat-val" id="totalEl">0</div><div class="stat-key">Total</div></div>
+        <div class="stat"><div class="stat-val" id="rpmEl">0</div><div class="stat-key">RPM</div></div>
+      </div>
+      <div class="feedback-text" id="feedbackEl">Positioning AI model…</div>
+      <div style="height:8px;"></div>
+      <div class="controls-row">
+        <button class="ctrl-btn" id="histBtn">📋 History</button>
+        <button class="ctrl-btn danger" id="resetBtn">↺ Reset</button>
+        <button class="ctrl-btn" id="voiceBtn">🔊 Voice ON</button>
+        <button class="ctrl-btn" id="saveBtn">💾 Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- History modal -->
+<div id="history-modal">
+  <div class="modal-title">Session History</div>
+  <div id="hist-list"></div>
+  <button class="close-btn" id="closeHist">✕ Close</button>
+</div>
+
+<!-- ═══════ MEDIAPIPE ═══════ -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  CONSTANTS & STATE
+// ══════════════════════════════════════════════════════════════
+
+const ELBOW_DOWN = 90;    // degrees — bottom of push-up
+const ELBOW_UP   = 160;   // degrees — top of push-up
+const MIN_VIS    = 0.60;  // landmark visibility threshold
+const SMOOTH_N   = 3;     // angle smoothing frames
+const MIN_GAP_MS = 500;   // anti-bounce cooldown
+
+let state        = 'WAITING'; // WAITING | UP | DOWN
+let repCount     = 0;
+let setCount     = 0;
+let totalReps    = 0;
+let sessionStart = null;
+let lastRepTime  = 0;
+let angleHistory = [];
+let voiceOn      = true;
+let sessions     = JSON.parse(localStorage.getItem('pushup_sessions') || '[]');
+let timerInterval= null;
+let flashTimer   = null;
+let postureTimer = null;
+
+// ══════════════════════════════════════════════════════════════
+//  MATH
+// ══════════════════════════════════════════════════════════════
+
+function calcAngle(a, b, c) {
+  // angle at joint B, A-B-C
+  const ba = [a.x - b.x, a.y - b.y];
+  const bc = [c.x - b.x, c.y - b.y];
+  const dot = ba[0]*bc[0] + ba[1]*bc[1];
+  const magBA = Math.hypot(...ba);
+  const magBC = Math.hypot(...bc);
+  const cos = Math.min(1, Math.max(-1, dot / (magBA * magBC + 1e-6)));
+  return (Math.acos(cos) * 180) / Math.PI;
+}
+
+function smoothAngle(raw) {
+  angleHistory.push(raw);
+  if (angleHistory.length > SMOOTH_N) angleHistory.shift();
+  return angleHistory.reduce((a, b) => a + b, 0) / angleHistory.length;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  STATE MACHINE
+// ══════════════════════════════════════════════════════════════
+
+function processAngle(angle) {
+  const now = Date.now();
+
+  if (state === 'WAITING') {
+    if (angle > ELBOW_UP) { state = 'UP'; }
+  } else if (state === 'UP') {
+    if (angle < ELBOW_DOWN) { state = 'DOWN'; }
+  } else if (state === 'DOWN') {
+    if (angle > ELBOW_UP && (now - lastRepTime) > MIN_GAP_MS) {
+      state = 'UP';
+      repCount++;
+      totalReps++;
+      lastRepTime = now;
+      onRep();
+    }
+  }
+}
+
+function onRep() {
+  updateCounter();
+  flashCounter();
+  if (voiceOn) speak(String(repCount));
+  if (navigator.vibrate) navigator.vibrate(60);
+  updateStats();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  UI UPDATES
+// ══════════════════════════════════════════════════════════════
+
+function updateCounter() {
+  document.getElementById('repNum').textContent = repCount;
+}
+
+function flashCounter() {
+  const el = document.getElementById('repNum');
+  el.classList.add('flash');
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => el.classList.remove('flash'), 300);
+}
+
+function updateStateBadge() {
+  const el = document.getElementById('stateBadge');
+  const labels = { UP:'UP ▲', DOWN:'DOWN ▼', WAITING:'WAITING' };
+  el.textContent = labels[state] || state;
+  el.className = 'state-badge ' + state.toLowerCase();
+}
+
+function updateAngleBar(angle) {
+  if (angle === null) { document.getElementById('angleVal').textContent = '---'; return; }
+  const ratio = Math.min(1, Math.max(0, (angle - 40) / (180 - 40)));
+  document.getElementById('angle-fill').style.height = (ratio * 100) + '%';
+  // colour: red=flexed, green=extended
+  const r = Math.round((1 - ratio) * 220);
+  const g = Math.round(ratio * 200);
+  document.getElementById('angle-fill').style.background = `rgb(${r},${g},50)`;
+  document.getElementById('angleVal').textContent = Math.round(angle) + '°';
+}
+
+function updateFeedback(text) {
+  document.getElementById('feedbackEl').textContent = text;
+}
+
+function updateStats() {
+  document.getElementById('setCount').textContent  = setCount;
+  document.getElementById('totalEl').textContent   = totalReps;
+  const elapsed = sessionStart ? (Date.now() - sessionStart) / 60000 : 0;
+  const rpm = elapsed > 0 ? Math.round(repCount / elapsed) : 0;
+  document.getElementById('rpmEl').textContent = rpm;
+}
+
+function updateTimer() {
+  if (!sessionStart) return;
+  const s = Math.floor((Date.now() - sessionStart) / 1000);
+  const m = Math.floor(s / 60);
+  const ss = s % 60;
+  document.getElementById('timerEl').textContent =
+    String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0');
+}
+
+function showPostureWarn(show) {
+  const el = document.getElementById('posture-warn');
+  clearTimeout(postureTimer);
+  if (show) {
+    el.classList.add('show');
+    postureTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  MEDIAPIPE POSE RESULTS HANDLER
+// ══════════════════════════════════════════════════════════════
+
+const POSE = window.POSE_LANDMARKS || {};
+
+// landmark indices
+const IDX = {
+  L_SHOULDER: 11, R_SHOULDER: 12,
+  L_ELBOW: 13,    R_ELBOW: 14,
+  L_WRIST: 15,    R_WRIST: 16,
+  L_HIP: 23,      R_HIP: 24,
+};
+
+function onResults(results) {
+  const canvas  = document.getElementById('overlay');
+  const ctx     = canvas.getContext('2d');
+  const vid     = document.getElementById('vid');
+
+  canvas.width  = vid.videoWidth  || canvas.offsetWidth;
+  canvas.height = vid.videoHeight || canvas.offsetHeight;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!results.poseLandmarks) {
+    updateFeedback('Point camera at your full upper body');
+    updateStateBadge();
+    updateAngleBar(null);
+    return;
+  }
+
+  const lm = results.poseLandmarks;
+
+  // ── Draw skeleton ───────────────────────────────────────────
+  drawConnectors(ctx, lm, POSE_CONNECTIONS,
+    { color: 'rgba(0,245,160,0.6)', lineWidth: 2 });
+  drawLandmarks(ctx, lm,
+    { color: '#00f5a0', lineWidth: 1, radius: 3 });
+
+  // ── Visibility gate ─────────────────────────────────────────
+  const keyIdxs = Object.values(IDX);
+  const allVis  = keyIdxs.every(i => lm[i].visibility > MIN_VIS);
+  if (!allVis) {
+    updateFeedback('Position upper body fully in frame');
+    state = 'WAITING'; angleHistory = [];
+    updateStateBadge(); updateAngleBar(null);
+    return;
+  }
+
+  // ── Pick dominant side ──────────────────────────────────────
+  let shoulder, elbow, wrist;
+  if (lm[IDX.L_ELBOW].visibility >= lm[IDX.R_ELBOW].visibility) {
+    shoulder = lm[IDX.L_SHOULDER];
+    elbow    = lm[IDX.L_ELBOW];
+    wrist    = lm[IDX.L_WRIST];
+  } else {
+    shoulder = lm[IDX.R_SHOULDER];
+    elbow    = lm[IDX.R_ELBOW];
+    wrist    = lm[IDX.R_WRIST];
+  }
+
+  // ── Angle ───────────────────────────────────────────────────
+  const rawAngle = calcAngle(shoulder, elbow, wrist);
+  const angle    = smoothAngle(rawAngle);
+
+  // ── Draw angle label at elbow ───────────────────────────────
+  const ex = Math.round(elbow.x * canvas.width);
+  const ey = Math.round(elbow.y * canvas.height);
+  ctx.save();
+  ctx.fillStyle = 'rgba(6,6,16,0.7)';
+  ctx.beginPath(); ctx.roundRect(ex+10, ey-14, 52, 22, 6); ctx.fill();
+  ctx.fillStyle = '#ff9f40'; ctx.font = 'bold 13px Inter,sans-serif';
+  ctx.fillText(Math.round(angle) + '°', ex+14, ey+2);
+  ctx.restore();
+
+  // ── Draw threshold arc at elbow ─────────────────────────────
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,245,160,0.35)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath();
+  ctx.arc(ex, ey, 28, 0, 2*Math.PI);
+  ctx.stroke();
+  ctx.restore();
+
+  // ── Body alignment (horizontal check) ──────────────────────
+  const ls = lm[IDX.L_SHOULDER], rs = lm[IDX.R_SHOULDER];
+  const lh = lm[IDX.L_HIP],      rh = lm[IDX.R_HIP];
+  const midSh = {x:(ls.x+rs.x)/2, y:(ls.y+rs.y)/2};
+  const midHp = {x:(lh.x+rh.x)/2, y:(lh.y+rh.y)/2};
+  const bodyAngle = Math.abs(Math.atan2(
+    Math.abs(midSh.y - midHp.y),
+    Math.abs(midSh.x - midHp.x) + 1e-6) * 180 / Math.PI);
+  const postureOk = bodyAngle < 60;
+  if (!postureOk) showPostureWarn(true);
+
+  // ── State machine ───────────────────────────────────────────
+  processAngle(angle);
+  updateStateBadge();
+  updateAngleBar(angle);
+
+  // ── Feedback ────────────────────────────────────────────────
+  const fb = {
+    WAITING: 'Get into push-up position',
+    UP:      '⬇  Go DOWN',
+    DOWN:    '⬆  Push UP',
+  };
+  updateFeedback(fb[state] || '');
+  updateStats();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  VOICE
+// ══════════════════════════════════════════════════════════════
+
+const synth = window.speechSynthesis;
+
+function speak(text) {
+  if (!synth) return;
+  synth.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.rate  = 1.2;
+  utt.pitch = 1.0;
+  synth.speak(utt);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SESSION SAVE / HISTORY
+// ══════════════════════════════════════════════════════════════
+
+function saveSession() {
+  if (repCount === 0) { showToast('No reps to save'); return; }
+  const elapsed = sessionStart ? (Date.now() - sessionStart) / 1000 : 0;
+  const entry = {
+    date:    new Date().toLocaleString(),
+    reps:    repCount,
+    sets:    setCount,
+    total:   totalReps,
+    dur_s:   Math.round(elapsed),
+  };
+  sessions.unshift(entry);
+  if (sessions.length > 20) sessions.pop();
+  localStorage.setItem('pushup_sessions', JSON.stringify(sessions));
+  showToast(`✓ Saved — ${repCount} reps!`);
+}
+
+function renderHistory() {
+  const list = document.getElementById('hist-list');
+  if (sessions.length === 0) {
+    list.innerHTML = '<div class="no-hist">No sessions yet — start training!</div>';
+    return;
+  }
+  list.innerHTML = sessions.slice(0,10).map(s => `
+    <div class="hist-item">
+      <div class="hist-main">
+        <div>
+          <div style="font-size:13px;font-weight:500;color:var(--text)">${s.date}</div>
+          <div class="hist-meta">${s.dur_s}s · ${s.sets} sets · Total: ${s.total}</div>
+        </div>
+        <div class="hist-reps">${s.reps}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  LAUNCH & MEDIAPIPE INIT
+// ══════════════════════════════════════════════════════════════
+
+document.getElementById('launchBtn').addEventListener('click', async () => {
+  document.getElementById('splash').style.display = 'none';
+  document.getElementById('app').style.display    = 'flex';
+  await initCamera();
+});
+
+async function initCamera() {
+  const vid = document.getElementById('vid');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } },
+      audio: false,
+    });
+    vid.srcObject = stream;
+    await new Promise(r => vid.onloadedmetadata = r);
+    await vid.play();
+  } catch(e) {
+    // fallback to any camera
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      vid.srcObject = stream;
+      await new Promise(r => vid.onloadedmetadata = r);
+      await vid.play();
+    } catch(e2) {
+      document.getElementById('load-text').textContent = 'Camera access denied. Please allow camera and reload.';
+      return;
+    }
+  }
+
+  document.getElementById('load-text').textContent = 'Loading AI Pose Model…';
+  initPose(vid);
+
+  // start session timer
+  sessionStart = Date.now();
+  timerInterval = setInterval(updateTimer, 1000);
+}
+
+function initPose(vid) {
+  const pose = new Pose({
+    locateFile: (file) =>
+      `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`,
+  });
+
+  pose.setOptions({
+    modelComplexity:      1,
+    smoothLandmarks:      true,
+    enableSegmentation:   false,
+    smoothSegmentation:   false,
+    minDetectionConfidence:  0.55,
+    minTrackingConfidence:   0.55,
+  });
+
+  pose.onResults(results => {
+    // Hide loading once first result arrives
+    const loadEl = document.getElementById('loading');
+    if (loadEl && loadEl.style.display !== 'none') {
+      loadEl.style.display = 'none';
+    }
+    onResults(results);
+  });
+
+  // Run inference loop
+  (async function loop() {
+    await pose.send({ image: vid });
+    requestAnimationFrame(loop);
+  })();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CONTROLS
+// ══════════════════════════════════════════════════════════════
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (repCount > 0) { setCount++; saveSession(); }
+  repCount = 0; state = 'WAITING'; angleHistory = [];
+  sessionStart = Date.now();
+  updateCounter(); updateStateBadge(); updateStats();
+  showToast('Reset — new set started');
+});
+
+document.getElementById('saveBtn').addEventListener('click', saveSession);
+
+document.getElementById('voiceBtn').addEventListener('click', () => {
+  voiceOn = !voiceOn;
+  const btn = document.getElementById('voiceBtn');
+  btn.textContent = voiceOn ? '🔊 Voice ON' : '🔇 Voice OFF';
+  btn.className = 'ctrl-btn' + (voiceOn ? ' voice-on' : '');
+  showToast(voiceOn ? 'Voice feedback ON' : 'Voice feedback OFF');
+});
+
+document.getElementById('histBtn').addEventListener('click', () => {
+  renderHistory();
+  document.getElementById('history-modal').classList.add('open');
+});
+
+document.getElementById('closeHist').addEventListener('click', () => {
+  document.getElementById('history-modal').classList.remove('open');
+});
+
+// ── Keep screen awake (Wake Lock API) ─────────────────────────
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator) {
+      await navigator.wakeLock.request('screen');
+    }
+  } catch(e) {}
+}
+keepAwake();
+</script>
+</body>
+</html>
